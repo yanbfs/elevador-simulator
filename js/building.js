@@ -1,134 +1,160 @@
 (function (){
-    //pavement
-    function createGroundFloor(){
-        const window = document.createElement('div')
-        window.classList.add('window')
 
-        const groundFloor = document.createElement('div')
-        groundFloor.classList.add('ground-floor')
-        groundFloor.setAttribute('number-floor', 't')
-        groundFloor.appendChild(window)
+    /* ------------------------------
+        CRIAÇÃO DOS ANDARES
+    ------------------------------ */
 
-        return groundFloor
-    }
+    const createGroundFloor = () => {
+        const windowEl = document.createElement('div');
+        windowEl.classList.add('window');
 
-    function createFloor(numberFloor){
-        const door = document.createElement('div')
-        door.classList.add('door')
+        const groundFloor = document.createElement('div');
+        groundFloor.classList.add('ground-floor');
+        groundFloor.setAttribute('number-floor', 't');
+        groundFloor.appendChild(windowEl);
 
-        const floor = document.createElement('div')
-        floor.classList.add('floor')
-        floor.setAttribute('number-floor', numberFloor)
-        floor.appendChild(door)
+        return groundFloor;
+    };
 
-        return floor
-    }
+    const createFloor = num => {
+        const door = document.createElement('div');
+        door.classList.add('door');
 
-    function createFloors(){
-        const  elementWithFloors = document.querySelectorAll('[floors]')
-        elementWithFloors.forEach(elWithFloor => {
-            const qtd = +elWithFloor.getAttribute('floors')
-    
-            for(let i=qtd; i>0;i--){
-                elWithFloor.appendChild(createFloor(i))
+        const floor = document.createElement('div');
+        floor.classList.add('floor');
+        floor.setAttribute('number-floor', num);
+        floor.appendChild(door);
+
+        return floor;
+    };
+
+    const createFloors = () => {
+        document.querySelectorAll('[floors]').forEach(el => {
+            const qty = +el.getAttribute('floors');
+
+            for (let i = qty; i > 0; i--) {
+                el.appendChild(createFloor(i));
             }
-    
-            elWithFloor.appendChild(createGroundFloor())
+
+            el.appendChild(createGroundFloor());
         });
-    }
+    };
 
-    createFloors()
 
-    //elevator    
-    function floorHeight(){
-        const floor = document.querySelector('[number-floor="t"]')
-        return floor.offsetHeight
-    }
-    
-    function createElevator(){
-        const pit = document.querySelector('.pit')
-        
-        const elevator = document.createElement('div')
-        elevator.classList.add('elevator')
-        elevator.style.height = `${floorHeight()}px`
-        
-        pit.appendChild(elevator)
-    }
-    
-    function getElevatorPosition(){
-        const elevator = document.querySelector('.elevator')
-        return +elevator.style.bottom.replace(/\D/g,'')
-    }
-    
-    function updateDisplayElevator(text){
-        const diplayElevator = document.querySelector('.display-elevator')
-        diplayElevator.innerHTML = text
-    }
+    /* ------------------------------
+        ELEVADOR
+    ------------------------------ */
 
-    function startMovement(){
-        const elevator = document.querySelector('.elevator')
-        elevator.setAttribute('on-the-move', '')
-    }
+    const getFloorHeight = () =>
+        document.querySelector('[number-floor="t"]').offsetHeight;
 
-    function endMovement(){
-        const elevator = document.querySelector('.elevator')
-        elevator.removeAttribute('on-the-move')
-    }
+    const createElevator = () => {
+        const pit = document.querySelector('.pit');
 
-    function onTheMove(){
-        const elevator = document.querySelector('.elevator')
-        return elevator.hasAttribute('on-the-move')
-    }
+        const elevator = document.createElement('div');
+        elevator.classList.add('elevator');
+        elevator.style.height = `${getFloorHeight()}px`;
+        elevator.style.bottom = '0px'; // garante posição inicial
 
-    function highlightButton(destination){
-        const buttomControl = document.querySelector(`[destination="${destination}"]`)
-        buttomControl.classList.add('emphasis')
-    }
+        pit.appendChild(elevator);
+    };
 
-    function turnOffHighlightButton(destination){
-        const buttomControl = document.querySelector(`[destination="${destination}"]`)
-        buttomControl.classList.remove('emphasis')
-    }
+    const getElevator = () => document.querySelector('.elevator');
 
-    function moveElevatorTo(floor){
-        if(onTheMove()) return
+    const getElevatorPosition = () =>
+        parseInt(getElevator().style.bottom) || 0;
 
-        startMovement()
-        highlightButton(floor)
+    const isMoving = () =>
+        getElevator().hasAttribute('on-the-move');
 
-        const number = floor === 't' ? 0 : +floor
-        const elevator = document.querySelector('.elevator')
-        //elevator.style.bottom = `${(number * floorHeight())}px`
-        const startPosition = getElevatorPosition()
-        const endPosition = number * floorHeight()
-        const rising = endPosition>startPosition
+    const setMoving = flag => {
+        const elev = getElevator();
+        flag ? elev.setAttribute('on-the-move', '')
+             : elev.removeAttribute('on-the-move');
+    };
 
-        updateDisplayElevator(rising ? 'Subindo':'Descendo')
-        
-        let timer = setInterval(()=>{
-            const newPosition  = getElevatorPosition() + (rising ? 10 : -10)
-            const finished = rising ? newPosition>=endPosition : newPosition<=endPosition
-            elevator.style.bottom = finished ? `${endPosition}px`: `${newPosition}px`
-            if (finished){
-                clearInterval(timer)
-                updateDisplayElevator(floor === 't' ? 'Térreo':`${floor} Andar`)
-                endMovement()
-                turnOffHighlightButton(floor)
+
+    /* ------------------------------
+        INTERFACE / DISPLAY / BOTÕES
+    ------------------------------ */
+
+    const updateDisplay = text =>
+        document.querySelector('.display-elevator').textContent = text;
+
+    const highlightButton = dest =>
+        document.querySelector(`[destination="${dest}"]`)?.classList.add('emphasis');
+
+    const unhighlightButton = dest =>
+        document.querySelector(`[destination="${dest}"]`)?.classList.remove('emphasis');
+
+
+    /* ------------------------------
+        MOVIMENTO DO ELEVADOR
+    ------------------------------ */
+
+    const moveElevatorTo = floor => {
+        if (isMoving()) return;
+
+        const elevator = getElevator();
+        const floorHeight = getFloorHeight();
+
+        const targetFloor = floor === 't' ? 0 : +floor;
+        const targetPos = targetFloor * floorHeight;
+        const currentPos = getElevatorPosition();
+
+        const goingUp = targetPos > currentPos;
+        const velocity = goingUp ? 10 : -10;
+
+        setMoving(true);
+        highlightButton(floor);
+
+        updateDisplay(goingUp ? 'Subindo' : 'Descendo');
+
+        const timer = setInterval(() => {
+
+            let newPos = getElevatorPosition() + velocity;
+            const arrived = goingUp ? newPos >= targetPos
+                                    : newPos <= targetPos;
+
+            elevator.style.bottom = arrived ? `${targetPos}px` : `${newPos}px`;
+
+            if (arrived) {
+                clearInterval(timer);
+                setMoving(false);
+                unhighlightButton(floor);
+
+                updateDisplay(
+                    floor === 't' ? 'Térreo' : `${floor} Andar`
+                );
             }
-        },30)
-    }
-    
-    function pressElevatorButton(){
-        const buttons = document.querySelectorAll('[destination]')
-        buttons.forEach(buttom=>{
-            const destination = buttom.getAttribute('destination')
-            buttom.onclick = function (){
-                moveElevatorTo(destination)
-            }
-        })
-    }
 
-    pressElevatorButton()
-    createElevator()
+        }, 30);
+    };
 
-})()
+
+    /* ------------------------------
+        EVENTOS DOS BOTÕES
+    ------------------------------ */
+
+    const initButtons = () => {
+        document.querySelectorAll('[destination]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                moveElevatorTo(btn.getAttribute('destination'));
+            });
+        });
+    };
+
+
+    /* ------------------------------
+        INICIALIZAÇÃO
+    ------------------------------ */
+
+    const init = () => {
+        createFloors();
+        createElevator();
+        initButtons();
+    };
+
+    init();
+
+})();
